@@ -69,6 +69,9 @@ android.sourceSets.getByName("main").assets.srcDir(
     layout.buildDirectory.dir("generated/esmairo-assets").get().asFile
 )
 tasks.configureEach {
+    if (name.startsWith("merge") && name.endsWith("PythonSources")) {
+        dependsOn(copyEsmairoPython)
+    }
     if (name.startsWith("merge") && name.endsWith("Assets")) {
         dependsOn(copyEsmairoLicenses)
     }
