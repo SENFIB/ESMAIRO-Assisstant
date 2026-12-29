@@ -54,13 +54,10 @@ chaquopy {
         pip {
             // SciPy is intentionally omitted: esmairo_core has tested NumPy
             // fallbacks for the small set of operations used by the core.
-            install(
-                "numpy==1.26.2",
-                "pycryptodome==3.21.0",
-                "jdatetime==5.2.0",
-                "hijri-converter==2.3.1",
-                "hijridate==2.6.0"
-            )
+            install("numpy==1.26.2")
+            install("pycryptodome==3.21.0")
+            install("jdatetime==5.2.0")
+            install("hijridate==2.6.0")
         }
     }
 }
