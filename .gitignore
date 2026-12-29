@@ -28,6 +28,7 @@ local.properties
 *.aab
 *.exe
 *.msi
+windows/installer/
 *.egg-info/
 coverage/
 htmlcov/
