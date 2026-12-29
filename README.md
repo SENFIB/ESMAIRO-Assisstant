@@ -9,8 +9,10 @@ rule is enforced in code:
 > There is no guest mode and no anonymous activation fallback.
 
 This repository contains tested Python algorithms and native front-end source.
-No Android APK or Windows EXE is included in the local checkout; the CI workflow
-contains build jobs, but no remote build result is claimed here.
+Native binaries are produced by GitHub Actions rather than stored in Git. CI run
+`52485615863` successfully built and uploaded the Android APK, Windows EXE, and
+per-user Windows installer; physical-device and desktop verification remain
+separate acceptance checks.
 
 ## Implemented now
 
@@ -44,7 +46,7 @@ contains build jobs, but no remote build result is claimed here.
 - Windows Tkinter/PyInstaller front-end source with local WAV enrollment,
   microphone capture, verified sessions, and allow-listed OS actions.
 - GitHub Actions definitions for core tests, real ASR, Android APK, and Windows
-  EXE builds (workflow execution is not claimed locally).
+  EXE/installer builds; remote run `52485615863` completed all five jobs.
 
 ## Security order
 
@@ -138,9 +140,9 @@ a handler is missing rather than returning a simulated success.
 
 The following are not represented as finished capabilities:
 
-- Locally generated Android APK, Windows EXE, installer, or remote CI artifacts.
-  Native source and CI jobs exist, but this sandbox has no JDK/Android SDK/
-  Windows build toolchain and no remote workflow run has been verified.
+- Physical-device execution of the CI-built APK/EXE/installer. The binaries are
+  remote CI artifacts, not files in this checkout; device and desktop testing
+  have not been performed in this environment.
 - Device-tested microphone capture, the complete specified UI page set, and
   Android Accessibility-based UI automation. The front ends currently provide
   their own enrollment/command screens, not every requested page.
@@ -161,7 +163,15 @@ The following are not represented as finished capabilities:
 ## CI and reports
 
 `.github/workflows/ci.yml` defines core tests on Ubuntu/Windows, a real Persian
-ASR job, an Android APK build, and a Windows EXE build. These definitions have
-not been executed remotely in this session. The current local report is in
-[docs/TEST_REPORT.md](docs/TEST_REPORT.md). Third-party/model licensing notes
-are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+ASR job, an Android APK build, and Windows EXE/installer builds. Remote run
+[`52485615863`](https://github.com/SENFIB/ESMAIRO-Assisstant/actions/runs/52485615863)
+completed successfully. Its uploaded artifact ZIPs are:
+
+- `esmairo-android-apk` (artifact `18130311286`, 105,947,827 bytes);
+- `esmairo-windows-executable` (artifact `18128849637`, 114,960,839 bytes);
+- `esmairo-windows-installer` (artifact `18130205919`, 116,966,860 bytes);
+- `esmairo-real-asr-report` (artifact `18128798187`, 528 bytes).
+
+Sizes above are artifact ZIP sizes, not raw binary sizes. The current local
+report is in [docs/TEST_REPORT.md](docs/TEST_REPORT.md). Third-party/model
+licensing notes are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

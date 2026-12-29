@@ -36,11 +36,13 @@ python scripts/fetch_persian_model.py `
 python windows/build_windows.py --require-model
 ```
 
-The expected output is `windows/dist/ESMAIRO.exe`. It is **not present in this
-checkout** and has not been built locally. The Windows CI job is intended to
-produce and upload it after a successful build; no remote result is claimed.
-Media-session control and OS alarm/reminder delivery are not implemented by this
-front end and therefore fail explicitly rather than returning simulated success.
+The expected output is `windows/dist/ESMAIRO.exe`. It is not stored in this
+checkout. CI run `52485615863` built it and uploaded `esmairo-windows-executable`
+(artifact `18128849637`); the per-user installer was uploaded separately as
+`esmairo-windows-installer` (artifact `18130205919`). Neither binary has been
+executed on a Windows desktop in this environment. Media-session control and OS
+alarm/reminder delivery are not implemented by this front end and therefore fail
+explicitly rather than returning simulated success.
 
 ## Android source front end
 
@@ -67,10 +69,9 @@ cd android
 ```
 
 The expected output is `android/app/build/outputs/apk/debug/app-debug.apk`. It is
-**not present in this checkout** and has not been built locally. The Android CI
-job defines SDK setup, model retrieval, build, and artifact upload. Device,
-microphone, permission, Play Store, and secure-lock behavior still require
-physical testing.
+not stored in this checkout. CI run `52485615863` built it and uploaded
+`esmairo-android-apk` (artifact `18130311286`). Device, microphone, permission,
+Play Store, and secure-lock behavior still require physical testing.
 
 Android Accessibility-based arbitrary UI automation is not implemented. Media
 session control is not registered without the platform permission/backend, and

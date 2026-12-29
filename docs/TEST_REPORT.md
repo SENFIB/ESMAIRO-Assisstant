@@ -27,6 +27,22 @@ and produced `من عرضه این کار رو ندارم` (presentation-charact
 is handled by the test). This is **file-based ASR evidence only**. It is not a
 microphone, noisy-room, real-speaker, replay-attack, or population evaluation.
 
+## Remote native build evidence
+
+GitHub Actions run [`52485615863`](https://github.com/SENFIB/ESMAIRO-Assisstant/actions/runs/52485615863)
+completed with `conclusion=success` for all five jobs: Ubuntu core tests,
+Windows core tests, real Persian offline ASR, Android APK build, and Windows
+EXE/installer build. The upload steps used `if-no-files-found: error` and
+completed successfully. Uploaded artifact ZIPs (sizes are ZIP sizes):
+
+- `esmairo-android-apk`: artifact `18130311286`, 105,947,827 bytes;
+- `esmairo-windows-executable`: artifact `18128849637`, 114,960,839 bytes;
+- `esmairo-windows-installer`: artifact `18130205919`, 116,966,860 bytes;
+- `esmairo-real-asr-report`: artifact `18128798187`, 528 bytes.
+
+These are build and file-based test results, not physical-device execution,
+raw-binary checksum verification, or a Windows desktop installation test.
+
 ## Covered by executable tests
 
 - WAV round-trip/resampling, MFCC determinism, DTW, and VAD.
@@ -69,15 +85,14 @@ Vosk fixture test uses the actual local Vosk library and model files.
 
 No physical Android device, Windows desktop session, microphone array, real
 Persian speaker population, replay/deepfake attack corpus, official social API,
-live Gmail account, or vehicle was available in this environment. No JDK,
-Android SDK, Gradle distribution, .NET/MSBuild, or Windows packaging toolchain
-was available locally. Therefore this report does **not** claim:
+live Gmail account, or vehicle was available in this environment. The local
+sandbox also lacked the native toolchains; the remote CI run supplied the build
+checks described above. This report does **not** claim:
 
-- an APK, EXE, installer, or other native build artifact;
-- a remote GitHub Actions run or remote test report;
 - real-device microphone, accessibility, secure-lock, or OS-integration behavior;
+- a Windows desktop installation or execution test of the CI-built EXE/installer;
 - production biometric accuracy or real-speaker verification accuracy;
 - live service integration, media-session delivery, or OS alarm/reminder delivery.
 
-The Android and Windows source projects and CI definitions are present, but
-their build outputs remain unverified until an actual runner succeeds.
+The remote artifacts are available from the CI run, but they are not stored in
+this Git checkout and have not been evaluated on physical hardware.
