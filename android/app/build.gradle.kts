@@ -61,8 +61,12 @@ chaquopy {
         }
     }
 }
-chaquopy.sourceSets.getByName("main").srcDir(pythonOutput)
-android.sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/esmairo-assets"))
+// AGP 9 rejects Provider instances in Android SourceSet directories.  These
+// are concrete generated directories; preBuild below creates them first.
+chaquopy.sourceSets.getByName("main").srcDir(pythonOutput.get().asFile)
+android.sourceSets.getByName("main").assets.srcDir(
+    layout.buildDirectory.dir("generated/esmairo-assets").get().asFile
+)
 tasks.named("preBuild") { dependsOn(copyEsmairoPython, copyEsmairoLicenses) }
 
 dependencies {
