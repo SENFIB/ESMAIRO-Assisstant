@@ -1,0 +1,119 @@
+name: ESMAIRO Core and Platform CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Core tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Install package and test dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -e '.[test,asr]'
+        shell: bash
+      - name: Compile all modules
+        run: python -m compileall -q esmairo_core windows scripts
+        shell: bash
+      - name: Run core tests
+        run: python -m pytest -q
+        shell: bash
+
+  real-persian-asr:
+    name: Real Persian offline ASR fixture
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Install ASR and test dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -e '.[test,asr]'
+      - name: Fetch checksum-verified model and WAV fixture
+        run: |
+          python scripts/fetch_persian_model.py --destination .artifacts/model --source archive
+          python scripts/fetch_asr_fixture.py --destination .artifacts/asr-fixture
+      - name: Run real file-based ASR tests
+        env:
+          ESMAIRO_REAL_ASR: '1'
+          ESMAIRO_PERSIAN_MODEL: .artifacts/model
+          ESMAIRO_PERSIAN_AUDIO: .artifacts/asr-fixture/test.wav
+        run: python -m pytest tests/test_persian_asr.py --junitxml=.artifacts/asr-results.xml -q
+      - uses: actions/upload-artifact@v4
+        with:
+          name: esmairo-real-asr-report
+          path: .artifacts/asr-results.xml
+          if-no-files-found: error
+
+  android:
+    name: Android APK build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          android-sdk: |
+            platforms;android-37
+            build-tools;36.0.0
+            platform-tools
+      - name: Install model tooling
+        run: python -m pip install --upgrade pip && python -m pip install -e '.[test]'
+      - name: Fetch verified Persian model assets
+        run: python scripts/fetch_persian_model.py --source archive
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew :app:assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: esmairo-android-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+  windows:
+    name: Windows ESMAIRO executable build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Install application and build dependencies
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e '.[test,asr]'
+          python -m pip install -r requirements-windows.txt
+      - name: Fetch verified offline model
+        shell: bash
+        run: python scripts/fetch_persian_model.py --destination windows/model/vosk-model-small-fa-0.42 --source archive
+      - name: Run Windows core tests
+        shell: bash
+        run: python -m pytest -q
+      - name: Build Windows executable
+        shell: bash
+        run: python windows/build_windows.py --require-model
+      - uses: actions/upload-artifact@v4
+        with:
+          name: esmairo-windows-executable
+          path: windows/dist/ESMAIRO.exe
+          if-no-files-found: error
