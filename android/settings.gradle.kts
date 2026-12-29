@@ -5,7 +5,7 @@ pluginManagement {
         gradlePluginPortal()
     }
     plugins {
-        id("com.chaquo.python") version "17.2.1"
+        id("com.chaquo.python") version "17.2.0"
     }
 }
 

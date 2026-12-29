@@ -44,7 +44,7 @@ front end and therefore fail explicitly rather than returning simulated success.
 
 ## Android source front end
 
-`android/` is a Gradle/Chaquopy project using Python 3.11, Chaquopy 17.2.1,
+`android/` is a Gradle/Chaquopy project using Python 3.11, Chaquopy 17.2.0,
 AGP 9.5.3, Gradle 9.6.0, and the official `com.alphacephei:vosk-android:0.3.75`
 AAR. The Java side captures microphone PCM, unpacks the model from private app
 assets, and exposes native operations through Chaquopy's `jclass` bridge.
