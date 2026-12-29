@@ -61,12 +61,18 @@ chaquopy {
         }
     }
 }
-// AGP 9 rejects Provider instances in Android SourceSet directories.  These
-// are concrete generated directories; preBuild below creates them first.
-chaquopy.sourceSets.getByName("main").srcDir(pythonOutput.get().asFile)
+// Chaquopy accepts a Provider and carries the copy task dependency into its
+// source tasks.  AGP 9 rejects Provider instances in Android SourceSet dirs,
+// so use a concrete path there and declare the asset merge dependencies.
+chaquopy.sourceSets.getByName("main").srcDir(pythonOutput)
 android.sourceSets.getByName("main").assets.srcDir(
     layout.buildDirectory.dir("generated/esmairo-assets").get().asFile
 )
+tasks.configureEach {
+    if (name.startsWith("merge") && name.endsWith("Assets")) {
+        dependsOn(copyEsmairoLicenses)
+    }
+}
 tasks.named("preBuild") { dependsOn(copyEsmairoPython, copyEsmairoLicenses) }
 
 dependencies {
