@@ -19,7 +19,11 @@ val copyEsmairoLicenses by tasks.registering(Copy::class) {
 
 android {
     namespace = "com.esmairo.assistant"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 0
+        }
+    }
 
     defaultConfig {
         applicationId = "com.esmairo.assistant"
