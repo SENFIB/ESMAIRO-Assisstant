@@ -1,0 +1,221 @@
+name: ESMAIRO Core and Platform CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Core tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Preserve LF checkouts on Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Install package and test dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -e '.[test,asr]'
+        shell: bash
+      - name: Compile all modules
+        run: python -m compileall -q esmairo_core windows scripts
+        shell: bash
+      - name: Run core tests
+        run: |
+          set -o pipefail
+          python -m pytest -vv --tb=short 2>&1 | tee /tmp/esmairo-core-tests.log
+        shell: bash
+      - name: Publish test diagnostics
+        if: failure()
+        run: python scripts/ci_log_annotation.py /tmp/esmairo-core-tests.log
+        shell: bash
+
+  real-persian-asr:
+    name: Real Persian offline ASR fixture
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Install ASR and test dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -e '.[test,asr]'
+      - name: Fetch checksum-verified model and WAV fixture
+        run: |
+          set -euo pipefail
+          {
+            python scripts/fetch_persian_model.py --destination .artifacts/model --source archive
+            python scripts/fetch_asr_fixture.py --destination .artifacts/asr-fixture
+          } 2>&1 | tee /tmp/esmairo-asr-fetch.log
+      - name: Run real file-based ASR tests
+        env:
+          ESMAIRO_REAL_ASR: '1'
+          ESMAIRO_PERSIAN_MODEL: .artifacts/model
+          ESMAIRO_PERSIAN_AUDIO: .artifacts/asr-fixture/test.wav
+        run: |
+          set -o pipefail
+          python -m pytest tests/test_persian_asr.py --junitxml=.artifacts/asr-results.xml -vv --tb=short 2>&1 | tee /tmp/esmairo-real-asr-tests.log
+      - name: Publish ASR diagnostics
+        if: failure()
+        run: python scripts/ci_log_annotation.py /tmp/esmairo-asr-fetch.log /tmp/esmairo-real-asr-tests.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: esmairo-real-asr-report
+          path: .artifacts/asr-results.xml
+          if-no-files-found: error
+
+  android:
+    name: Android APK build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Configure preinstalled Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          exec > >(tee /tmp/esmairo-android-sdk.log) 2>&1
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "Android SDK root: $sdk_root"
+          ls -la "$sdk_root"
+          sdkmanager="$sdk_root/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$sdkmanager" ]; then
+            sdkmanager="$(command -v sdkmanager || true)"
+          fi
+          missing=()
+          [ -d "$sdk_root/platforms/android-37.0" ] || missing+=("platforms;android-37.0")
+          [ -d "$sdk_root/build-tools/36.0.0" ] || missing+=("build-tools;36.0.0")
+          [ -d "$sdk_root/platform-tools" ] || missing+=("platform-tools")
+          if ((${#missing[@]})); then
+            echo "Missing Android SDK packages: ${missing[*]}"
+            if [ -z "$sdkmanager" ]; then
+              echo "sdkmanager is required to install: ${missing[*]}"
+              exit 1
+            fi
+            yes | "$sdkmanager" --licenses || true
+            "$sdkmanager" "${missing[@]}"
+          fi
+          echo "sdk.dir=$sdk_root" > android/local.properties
+          echo "ANDROID_HOME=$sdk_root" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk_root" >> "$GITHUB_ENV"
+      - name: Install model tooling
+        run: |
+          set -o pipefail
+          python -m pip install --upgrade pip && python -m pip install -e '.[test]' 2>&1 | tee /tmp/esmairo-android-tooling.log
+      - name: Fetch verified Persian model assets
+        run: |
+          set -o pipefail
+          python scripts/fetch_persian_model.py --source archive 2>&1 | tee /tmp/esmairo-android-model.log
+      - name: Build debug APK
+        working-directory: android
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleDebug --stacktrace --no-daemon 2>&1 | tee /tmp/esmairo-android-gradle.log
+      - name: Publish Android build diagnostics
+        if: failure()
+        run: python scripts/ci_log_annotation.py /tmp/esmairo-android-sdk.log /tmp/esmairo-android-tooling.log /tmp/esmairo-android-model.log /tmp/esmairo-android-gradle.log
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: esmairo-android-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+  windows:
+    name: Windows ESMAIRO executable build
+    runs-on: windows-latest
+    steps:
+      - name: Preserve LF checkouts
+        shell: bash
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Install application and build dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            python -m pip install --upgrade pip
+            python -m pip install -e '.[test,asr]'
+            python -m pip install -r requirements-windows.txt
+          } 2>&1 | tee /tmp/esmairo-windows-dependencies.log
+      - name: Fetch verified offline model
+        shell: bash
+        run: |
+          set -o pipefail
+          python scripts/fetch_persian_model.py --destination windows/model/vosk-model-small-fa-0.42 --source archive 2>&1 | tee /tmp/esmairo-windows-model.log
+      - name: Run Windows core tests
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m pytest -vv --tb=short 2>&1 | tee /tmp/esmairo-windows-tests.log
+      - name: Build Windows executable
+        shell: bash
+        run: |
+          set -o pipefail
+          python windows/build_windows.py --require-model 2>&1 | tee /tmp/esmairo-windows-exe.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: esmairo-windows-executable
+          path: windows/dist/ESMAIRO.exe
+          if-no-files-found: error
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $isccPath = (Get-Command iscc.exe -ErrorAction SilentlyContinue).Source
+          if (-not $isccPath) {
+            $candidates = @(
+              "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe",
+              'C:\Program Files (x86)\Inno Setup 6\ISCC.exe',
+              'C:\Program Files\Inno Setup 6\ISCC.exe'
+            )
+            $isccPath = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $isccPath) {
+            winget install --id JRSoftware.InnoSetup -e --accept-package-agreements --accept-source-agreements
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $candidates = @(
+              "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe",
+              'C:\Program Files (x86)\Inno Setup 6\ISCC.exe',
+              'C:\Program Files\Inno Setup 6\ISCC.exe'
+            )
+            $isccPath = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $isccPath) { throw 'Inno Setup compiler ISCC.exe was not found' }
+          & $isccPath 'windows/installer.iss'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: esmairo-windows-installer
+          path: windows/installer/*.exe
+          if-no-files-found: error
+      - name: Publish Windows build diagnostics
+        if: failure()
+        shell: bash
+        run: python scripts/ci_log_annotation.py /tmp/esmairo-windows-dependencies.log /tmp/esmairo-windows-model.log /tmp/esmairo-windows-tests.log /tmp/esmairo-windows-exe.log

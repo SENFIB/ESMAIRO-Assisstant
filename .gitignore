@@ -1,0 +1,40 @@
+# Python / local environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.artifacts/
+.mypy_cache/
+.ruff_cache/
+
+# Local voice profiles, keys, databases and recordings
+*.db
+*.sqlite
+*.sqlite3
+*.key
+*.pem
+*_profile.json
+recordings/
+models/
+windows/model/
+
+# Build outputs
+build/
+dist/
+.gradle/
+local.properties
+*.apk
+*.aab
+*.exe
+*.msi
+windows/installer/
+*.egg-info/
+coverage/
+htmlcov/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
